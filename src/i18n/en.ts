@@ -63,6 +63,7 @@ export const en = {
   'gap.confirm': 'Confirm as break',
   'gap.off': 'No break',
   'gap.reset': 'Mark as unconfirmed again',
+  'log.credited': 'credited',
   'log.add': 'Add entry',
   'log.filterArea': 'Area',
   'log.thesisOnly': 'Thesis-relevant only',

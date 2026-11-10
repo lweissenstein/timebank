@@ -1,5 +1,12 @@
 import { useMemo, useState } from 'react';
-import { eachDay, endOfMonth, endOfWeek, startOfMonth, startOfWeek, type ISODate } from '../core/dates';
+import {
+  eachDay,
+  endOfMonth,
+  endOfWeek,
+  startOfMonth,
+  startOfWeek,
+  type ISODate,
+} from '../core/dates';
 import type { AbsenceType } from '../core/types';
 import { vacationAccounts, vacationDaysInRange } from '../core/vacation';
 import { repo } from '../data/repo';
@@ -42,22 +49,37 @@ export function CalendarPage() {
 
   async function applyRange() {
     for (const d of vacationDaysInRange(ledger, range.from, range.to)) {
-      await repo.setAbsence(d, mode === 'clear' ? null : mode, mode === 'clear' ? null : customHours);
+      await repo.setAbsence(
+        d,
+        mode === 'clear' ? null : mode,
+        mode === 'clear' ? null : customHours,
+      );
     }
   }
 
-  const monthLabel = new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', { month: 'long', year: 'numeric' }).format(new Date(`${month}T00:00`));
+  const monthLabel = new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${month}T00:00`));
   const monthHolidays = [...holidays].filter(([d]) => d >= month && d <= endOfMonth(month)).sort();
 
   return (
     <div className="page">
       <Card>
         <div className="cal-head">
-          <button className="btn icon" onClick={() => setMonth(shiftMonth(month, -1))} aria-label="previous">
+          <button
+            className="btn icon"
+            onClick={() => setMonth(shiftMonth(month, -1))}
+            aria-label="previous"
+          >
             ‹
           </button>
           <strong>{monthLabel}</strong>
-          <button className="btn icon" onClick={() => setMonth(shiftMonth(month, 1))} aria-label="next">
+          <button
+            className="btn icon"
+            onClick={() => setMonth(shiftMonth(month, 1))}
+            aria-label="next"
+          >
             ›
           </button>
         </div>
@@ -74,7 +96,15 @@ export function CalendarPage() {
         {mode !== 'clear' && (
           <label className="inline">
             {t('cal.hours')}
-            <input type="number" min={0} step={0.5} inputMode="decimal" placeholder={num(ledger.perDay, 2)} value={hours} onChange={(e) => setHours(e.target.value)} />
+            <input
+              type="number"
+              min={0}
+              step={0.5}
+              inputMode="decimal"
+              placeholder={num(ledger.perDay, 2)}
+              value={hours}
+              onChange={(e) => setHours(e.target.value)}
+            />
           </label>
         )}
         <div className="cal-grid">
@@ -98,25 +128,54 @@ export function CalendarPage() {
               d === today ? 'today' : '',
             ].join(' ');
             return (
-              <button key={d} className={classes} onClick={() => apply(d)} title={holiday ?? undefined}>
+              <button
+                key={d}
+                className={classes}
+                onClick={() => apply(d)}
+                title={holiday ?? undefined}
+              >
                 <span className="cal-num">{Number(d.slice(8))}</span>
-                {a && <span className="cal-tag">{tags[a.type]}{a.hours !== null ? ` ${durShort(a.hours)}` : ''}</span>}
+                {a && (
+                  <span className="cal-tag">
+                    {tags[a.type]}
+                    {a.hours !== null ? ` ${durShort(a.hours)}` : ''}
+                  </span>
+                )}
                 {holiday && !a && <span className="cal-tag">★</span>}
                 {worked > 0 && <span className="cal-hours">{durShort(worked)}</span>}
               </button>
             );
           })}
         </div>
+        <div className="cal-legend">
+          <span>
+            <span className="swatch vacation" /> {t('cal.vacation')}
+          </span>
+          <span>
+            <span className="swatch sick" /> {t('cal.sick')}
+          </span>
+          <span>
+            <span className="swatch holiday" /> {t('stats.holiday')}
+          </span>
+        </div>
         <details className="range">
           <summary>{t('cal.range')}</summary>
           <div className="row">
             <label>
               {t('cal.from')}
-              <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+              <input
+                type="date"
+                value={range.from}
+                onChange={(e) => setRange({ ...range, from: e.target.value })}
+              />
             </label>
             <label>
               {t('cal.to')}
-              <input type="date" value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+              <input
+                type="date"
+                value={range.to}
+                onChange={(e) => setRange({ ...range, to: e.target.value })}
+              />
             </label>
           </div>
           <button className="btn primary" onClick={applyRange}>
@@ -144,12 +203,22 @@ export function CalendarPage() {
           <Card key={acc.year} title={t('cal.account', { year: acc.year })}>
             <div className="stats-grid">
               <Stat label={t('cal.entitlement')} value={num(acc.entitlement, 2)} />
-              {acc.year === Number(today.slice(0, 4)) && <Stat label={t('cal.accrued')} value={num(acc.accrued, 2)} />}
+              {acc.year === Number(today.slice(0, 4)) && (
+                <Stat label={t('cal.accrued')} value={num(acc.accrued, 2)} />
+              )}
               <Stat label={t('cal.taken')} value={num(acc.taken, 2)} />
               <Stat label={t('cal.planned')} value={num(acc.planned, 2)} />
-              <Stat label={t('cal.remaining')} value={num(acc.remaining, 2)} tone={acc.remaining < 0 ? 'neg' : undefined} />
+              <Stat
+                label={t('cal.remaining')}
+                value={num(acc.remaining, 2)}
+                tone={acc.remaining < 0 ? 'neg' : undefined}
+              />
               {acc.year === Number(today.slice(0, 4)) && (
-                <Stat label={t('cal.availableNow')} value={num(acc.availableNow, 2)} tone={acc.availableNow < 0 ? 'neg' : 'pos'} />
+                <Stat
+                  label={t('cal.availableNow')}
+                  value={num(acc.availableNow, 2)}
+                  tone={acc.availableNow < 0 ? 'neg' : 'pos'}
+                />
               )}
             </div>
           </Card>

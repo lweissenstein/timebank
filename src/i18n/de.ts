@@ -65,6 +65,7 @@ export const de: Record<MessageKey, string> = {
   'gap.confirm': 'Als Pause bestätigen',
   'gap.off': 'Keine Pause',
   'gap.reset': 'Wieder als unbestätigt markieren',
+  'log.credited': 'angerechnet',
   'log.add': 'Eintrag nachtragen',
   'log.filterArea': 'Bereich',
   'log.thesisOnly': 'Nur Thesis-relevant',

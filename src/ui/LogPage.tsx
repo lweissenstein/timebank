@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { toISODate } from '../core/dates';
+import { eachDay, minDate, toISODate } from '../core/dates';
 import type { Session } from '../core/types';
 import { pausesOfDay, sessionWorkMs, type PauseItem } from '../core/worktime';
 import { useI18n } from '../i18n';
@@ -10,6 +10,13 @@ import { GapDialog } from './GapDialog';
 import { SessionDialog } from './SessionDialog';
 
 const PAGE_DAYS = 21;
+
+interface OffItem {
+  type: 'sick' | 'vacation' | 'holiday';
+  hours: number;
+  label: string;
+  detail: string;
+}
 const VIEW_KEY = 'timebank.logView';
 type View = 'detail' | 'summary';
 
@@ -23,7 +30,7 @@ function loadView(): View {
 
 export function LogPage() {
   const { t, date, time, dur } = useI18n();
-  const { profile, sessions, now } = useAppData();
+  const { profile, sessions, now, ledger, holidays, today } = useAppData();
   const [areaFilter, setAreaFilter] = useState('');
   const [thesisOnly, setThesisOnly] = useState(false);
   const [query, setQuery] = useState('');
@@ -67,8 +74,15 @@ export function LogPage() {
       const d = toISODate(new Date(s.start));
       map.set(d, [...(map.get(d) ?? []), s]);
     }
-    return [...map];
-  }, [filtered]);
+    // Days with vacation, sick leave or a holiday appear too (unfiltered view only).
+    if (!areaFilter && !thesisOnly && !query.trim()) {
+      for (const d of eachDay(ledger.start, minDate(today, ledger.end))) {
+        const x = ledger.day(d);
+        if (x.vacation + x.sick + x.holiday > 0 && !map.has(d)) map.set(d, []);
+      }
+    }
+    return [...map].sort(([a], [b]) => b.localeCompare(a));
+  }, [filtered, areaFilter, thesisOnly, query, ledger, today]);
 
   function exportNotes() {
     const lines = [...filtered].reverse().map((s) => {
@@ -141,6 +155,32 @@ export function LogPage() {
           .filter((s) => !counting(s))
           .reduce((sum, s) => sum + sessionWorkMs(s, now), 0);
         const open = expanded.has(day);
+        const credit = showPauses ? ledger.day(day) : null;
+        const offItems: OffItem[] = credit
+          ? (
+              [
+                {
+                  type: 'sick',
+                  hours: credit.sick,
+                  label: t('stats.sick'),
+                  detail: t('log.credited'),
+                },
+                {
+                  type: 'vacation',
+                  hours: credit.vacation,
+                  label: t('stats.vacation'),
+                  detail: t('log.credited'),
+                },
+                {
+                  type: 'holiday',
+                  hours: credit.holiday,
+                  label: t('stats.holiday'),
+                  detail: holidays.get(day) ?? '',
+                },
+              ] as OffItem[]
+            ).filter((o) => o.hours > 0)
+          : [];
+        const offHours = offItems.reduce((sum, o) => sum + o.hours, 0);
         const pauses = pausesOfDay(list, counting, now);
         const pauseMinutes = pauses.reduce((sum, p) => sum + p.minutes, 0);
         // Pauses only make sense on the unfiltered timeline of a day.
@@ -168,7 +208,10 @@ export function LogPage() {
                   <span className="day-title">
                     {date(day, { weekday: 'long', day: '2-digit', month: '2-digit' })}
                   </span>
-                  <span className="day-total">{dur(work / 3_600_000)}</span>
+                  <span className="day-total">
+                    {dur(work / 3_600_000 + offHours)}
+                    {offHours > 0 && <span className="muted small"> {t('log.credited')}</span>}
+                  </span>
                   {other > 0 && (
                     <span className="muted small">
                       + {dur(other / 3_600_000)} {t('common.notCounted')}
@@ -179,6 +222,11 @@ export function LogPage() {
                       <span key={a.id} className="legend-item">
                         <span className="dot" style={{ background: a.color }} /> {a.name}{' '}
                         {dur(a.ms / 3_600_000)}
+                      </span>
+                    ))}
+                    {offItems.map((o) => (
+                      <span key={o.type} className="legend-item">
+                        <span className={`dot off-dot ${o.type}`} /> {o.label} {dur(o.hours)}
                       </span>
                     ))}
                     {showPauses && pauseMinutes >= 1 && (
@@ -194,6 +242,11 @@ export function LogPage() {
                       value: a.ms,
                       color: a.color,
                       label: `${a.name}: ${dur(a.ms / 3_600_000)}`,
+                    })),
+                    ...offItems.map((o) => ({
+                      value: o.hours * 3_600_000,
+                      color: `var(--${o.type}-strong)`,
+                      label: `${o.label}: ${dur(o.hours)}`,
                     })),
                     ...(showPauses && pauseMinutes >= 1
                       ? [
@@ -218,14 +271,29 @@ export function LogPage() {
                   })}
                 </span>
                 <span className="day-sum">
-                  <strong>{dur(work / 3_600_000)}</strong>
-                  {other > 0 && ` + ${dur(other / 3_600_000)} ${t('common.notCounted')}`} ·{' '}
-                  {t('log.breakShort', { min: dur(pauseMinutes / 60) })}
+                  <strong>{dur(work / 3_600_000 + offHours)}</strong>
+                  {offHours > 0 && ` ${t('log.credited')}`}
+                  {other > 0 && ` + ${dur(other / 3_600_000)} ${t('common.notCounted')}`}
+                  {pauseMinutes >= 1 && ` · ${t('log.breakShort', { min: dur(pauseMinutes / 60) })}`}
                 </span>
               </header>
             )}
             {(view === 'detail' || open) && (
               <ul className="session-list">
+                {offItems.map((o) => (
+                  <li key={o.type} className={`off-item ${o.type}`}>
+                    <div className="session-row">
+                      <span className={`dot off-dot ${o.type}`} />
+                      <span className="session-main">
+                        <strong>{o.label}</strong>
+                        {o.detail && <span className="session-note">{o.detail}</span>}
+                      </span>
+                      <span className="session-time">
+                        <span>{dur(o.hours)}</span>
+                      </span>
+                    </div>
+                  </li>
+                ))}
                 {timeline.map((entry) => {
                   if (entry.kind === 'pause') {
                     const p = entry.p;

@@ -16,6 +16,9 @@
   --sick: #f3d9d4;
   --holiday: #f6e7b8;
   --pause: #9aa0a8;
+  --vacation-strong: #1f8a5b;
+  --sick-strong: #c0392b;
+  --holiday-strong: #b8860b;
   --pause-bg: #eef0f2;
   --radius: 14px;
   --tabbar-h: 64px;
@@ -41,6 +44,9 @@
     --sick: #4a2a25;
     --holiday: #4a3f17;
     --pause: #7d848d;
+    --vacation-strong: #3fae7f;
+    --sick-strong: #e0675b;
+    --holiday-strong: #d9b13a;
     --pause-bg: #23262a;
     color-scheme: dark;
   }
@@ -989,4 +995,74 @@ div.session-row {
 }
 .insert-break .row {
   margin: 8px 0;
+}
+
+/* strong highlighting of days off in the calendar */
+.cal-day.vacation,
+.cal-day.sick {
+  color: #fff;
+  font-weight: 700;
+  border-color: transparent;
+}
+.cal-day.vacation {
+  background: var(--vacation-strong);
+}
+.cal-day.sick {
+  background: var(--sick-strong);
+}
+.cal-day.vacation .cal-hours,
+.cal-day.sick .cal-hours {
+  color: rgb(255 255 255 / 0.85);
+}
+.cal-day.holiday:not(.vacation):not(.sick) {
+  border: 2px solid var(--holiday-strong);
+}
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: var(--ink-2);
+}
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  display: inline-block;
+}
+.swatch.vacation,
+.off-dot.vacation {
+  background: var(--vacation-strong);
+}
+.swatch.sick,
+.off-dot.sick {
+  background: var(--sick-strong);
+}
+.swatch.holiday {
+  background: var(--holiday);
+  border: 2px solid var(--holiday-strong);
+}
+.off-dot.holiday {
+  background: var(--holiday-strong);
+}
+.off-item {
+  border-left: 4px solid transparent;
+}
+.off-item.sick {
+  background: var(--sick);
+  border-left-color: var(--sick-strong);
+}
+.off-item.vacation {
+  background: var(--vacation);
+  border-left-color: var(--vacation-strong);
+}
+.off-item.holiday {
+  background: var(--holiday);
+  border-left-color: var(--holiday-strong);
 }
