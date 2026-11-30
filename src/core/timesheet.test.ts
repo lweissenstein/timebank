@@ -75,4 +75,13 @@ describe('timesheet month and copy blocks', () => {
     const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' }, 0);
     expect(notesTsv(rows, { breakNote: 'Pausen' }).split('\n')[16]).toBe('Project Bob - Development (Pausen: 12:00–12:30, 15:00–15:10)');
   });
+
+  it('can put the date in front (paste at B9)', () => {
+    const sessions = [s('bob', 'dev', at(9), at(17))];
+    const ledger = new Ledger({ profile, holidays: new Map(), sessions, absences: [], now: 0 });
+    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' }, 0);
+    const lines = timesTsv(rows, true).split('\n');
+    expect(lines[0]).toBe('01.11.2026\t\t\t\t');
+    expect(lines[16]).toBe('17.11.2026\t09:00\t\t\t17:00');
+  });
 });

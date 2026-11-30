@@ -6,6 +6,7 @@ import { useAppData } from './AppData';
 import { Card } from './common';
 
 const BREAK_NOTE_KEY = 'timebank.timesheetBreakNote';
+const WITH_DATE_KEY = 'timebank.timesheetWithDate';
 
 function shiftMonth(month: string, delta: number): string {
   const [y, m] = month.split('-').map(Number);
@@ -23,6 +24,13 @@ export function TimesheetCard() {
       return localStorage.getItem(BREAK_NOTE_KEY) !== 'false';
     } catch {
       return true;
+    }
+  });
+  const [withDate, setWithDateState] = useState(() => {
+    try {
+      return localStorage.getItem(WITH_DATE_KEY) === 'true';
+    } catch {
+      return false;
     }
   });
   const [copied, setCopied] = useState<string | null>(null);
@@ -45,6 +53,15 @@ export function TimesheetCard() {
     year: 'numeric',
   }).format(new Date(`${month}T00:00`));
 
+  function setWithDate(v: boolean) {
+    setWithDateState(v);
+    try {
+      localStorage.setItem(WITH_DATE_KEY, String(v));
+    } catch {
+      /* ignore */
+    }
+  }
+
   function setBreakNote(v: boolean) {
     setBreakNoteState(v);
     try {
@@ -57,7 +74,7 @@ export function TimesheetCard() {
   async function copy(kind: 'times' | 'notes') {
     const text =
       kind === 'times'
-        ? timesTsv(rows)
+        ? timesTsv(rows, withDate)
         : notesTsv(rows, breakNote ? { breakNote: t('timesheet.breaksWord') } : {});
     setFallback(null);
     try {
@@ -88,15 +105,23 @@ export function TimesheetCard() {
           ›
         </button>
       </div>
-      <p className="hint">{t('timesheet.hint')}</p>
+      <p className="hint">{withDate ? t('timesheet.hintWithDate') : t('timesheet.hint')}</p>
       <div className="toolbar wrap">
         <button className="btn primary" onClick={() => copy('times')}>
-          {copied === 'times' ? t('timesheet.copied') : t('timesheet.copyTimes')}
+          {copied === 'times'
+            ? t('timesheet.copied')
+            : withDate
+              ? t('timesheet.copyDateTimes')
+              : t('timesheet.copyTimes')}
         </button>
         <button className="btn primary" onClick={() => copy('notes')}>
           {copied === 'notes' ? t('timesheet.copied') : t('timesheet.copyNotes')}
         </button>
       </div>
+      <label className="check">
+        <input type="checkbox" checked={withDate} onChange={(e) => setWithDate(e.target.checked)} />
+        {t('timesheet.withDate')}
+      </label>
       <label className="check">
         <input
           type="checkbox"
@@ -147,7 +172,9 @@ export function TimesheetCard() {
                       : ''}
                     {r.mergedBreaks && <div className="muted small">{t('timesheet.merged')}</div>}
                   </td>
-                  <td className="nowrap">{r.workedMinutes ? durShort(r.workedMinutes / 60) : ''}</td>
+                  <td className="nowrap">
+                    {r.workedMinutes ? durShort(r.workedMinutes / 60) : ''}
+                  </td>
                 </tr>
               ))}
           </tbody>

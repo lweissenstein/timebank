@@ -127,9 +127,23 @@ export interface TsvOptions {
   breakNote?: string;
 }
 
-/** Tab-separated block for columns C–F (clock-in, break start, break end, clock-out). */
-export function timesTsv(rows: TimesheetRow[]): string {
-  return rows.map((r) => [r.clockIn, r.breakStart, r.breakEnd, r.clockOut].map(formatClock).join('\t')).join('\n');
+/** "2026-11-01" → "01.11.2026" (understood as a date by German Excel). */
+export function formatSheetDate(day: ISODate): string {
+  const [y, m, d] = day.split('-');
+  return `${d}.${m}.${y}`;
+}
+
+/**
+ * Tab-separated block for columns C–F (clock-in, break start, break end,
+ * clock-out), or B–F with the date in front when `withDate` is set.
+ */
+export function timesTsv(rows: TimesheetRow[], withDate = false): string {
+  return rows
+    .map((r) => {
+      const times = [r.clockIn, r.breakStart, r.breakEnd, r.clockOut].map(formatClock);
+      return (withDate ? [formatSheetDate(r.date), ...times] : times).join('\t');
+    })
+    .join('\n');
 }
 
 /** One note per line for column H. */
