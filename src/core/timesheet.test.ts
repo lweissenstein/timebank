@@ -21,7 +21,7 @@ const profile = testProfile({
 
 describe('timesheet day', () => {
   it('one lunch break between two blocks', () => {
-    const r = timesheetDay(DAY, [s('bob', 'dev', at(9), at(12, 30)), s('app', 'doc', at(13, 15), at(17, 45))], profile, 0);
+    const r = timesheetDay(DAY, [s('bob', 'dev', at(9), at(12, 30)), s('app', 'doc', at(13, 15), at(17, 45))], profile);
     expect([r.clockIn, r.breakStart, r.breakEnd, r.clockOut]).toEqual([540, 750, 795, 1065]);
     expect(r.workedMinutes).toBe(480);
     expect(r.note).toBe('Project Bob - Development / xr.codes - Dokumentation');
@@ -32,9 +32,7 @@ describe('timesheet day', () => {
     const r = timesheetDay(
       DAY,
       [s('bob', 'dev', at(9), at(12)), s('bob', 'dev', at(12, 45), at(15)), s('app', 'doc', at(15, 15), at(18))],
-      profile,
-      0,
-    );
+      profile);
     expect([r.breakStart, r.breakEnd]).toEqual([720, 780]); // 60 min placed at the longest break (12:00)
     expect(r.workedMinutes).toBe(18 * 60 - 9 * 60 - 60);
     expect(r.mergedBreaks).toBe('12:00–12:45, 15:00–15:15');
@@ -42,7 +40,7 @@ describe('timesheet day', () => {
   });
 
   it('places a break without times in the middle and excludes non-work areas', () => {
-    const r = timesheetDay(DAY, [s('bob', 'dev', at(9), at(17), 30), s('thesis', 'w', at(19), at(20))], profile, 0);
+    const r = timesheetDay(DAY, [s('bob', 'dev', at(9), at(17), 30), s('thesis', 'w', at(19), at(20))], profile);
     expect([r.clockIn, r.clockOut, r.breakEnd! - r.breakStart!]).toEqual([540, 1020, 30]);
     expect(r.workedMinutes).toBe(450);
     expect(r.mergedBreaks).toBe('30 min');
@@ -50,7 +48,7 @@ describe('timesheet day', () => {
   });
 
   it('empty day', () => {
-    expect(timesheetDay(DAY, [], profile, 0)).toMatchObject({ clockIn: null, note: '' });
+    expect(timesheetDay(DAY, [], profile)).toMatchObject({ clockIn: null, note: '' });
   });
 });
 
@@ -58,7 +56,7 @@ describe('timesheet month and copy blocks', () => {
   it('one row per calendar day, absences in the note', () => {
     const sessions = [s('bob', 'dev', at(9), at(12, 30)), s('bob', 'dev', at(13), at(17))];
     const ledger = new Ledger({ profile, holidays: new Map(), sessions, absences: [absence('2026-11-18', 'sick')], now: 0 });
-    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'Urlaub', sick: 'Krank', holiday: 'Feiertag' }, 0);
+    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'Urlaub', sick: 'Krank', holiday: 'Feiertag' });
     expect(rows).toHaveLength(30);
     const times = timesTsv(rows).split('\n');
     expect(times).toHaveLength(30);
@@ -72,16 +70,33 @@ describe('timesheet month and copy blocks', () => {
   it('adds merged breaks to the note when asked', () => {
     const sessions = [s('bob', 'dev', at(9), at(12)), s('bob', 'dev', at(12, 30), at(15)), s('bob', 'dev', at(15, 10), at(17))];
     const ledger = new Ledger({ profile, holidays: new Map(), sessions, absences: [], now: 0 });
-    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' }, 0);
+    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' });
     expect(notesTsv(rows, { breakNote: 'Pausen' }).split('\n')[16]).toBe('Project Bob - Development (Pausen: 12:00–12:30, 15:00–15:10)');
   });
 
   it('can put the date in front (paste at B9)', () => {
     const sessions = [s('bob', 'dev', at(9), at(17))];
     const ledger = new Ledger({ profile, holidays: new Map(), sessions, absences: [], now: 0 });
-    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' }, 0);
+    const rows = timesheetMonth(ledger, sessions, '2026-11-01', { vacation: 'U', sick: 'K', holiday: 'F' });
     const lines = timesTsv(rows, true).split('\n');
     expect(lines[0]).toBe('01.11.2026\t\t\t\t');
     expect(lines[16]).toBe('17.11.2026\t09:00\t\t\t17:00');
+  });
+
+  it('one lunch break with seconds is not reported as merged (rounding)', () => {
+    const sec = (h: number, m: number, x: number) => at(h, m) + x * 1000;
+    const r = timesheetDay(DAY, [s('bob', 'dev', sec(8, 58, 40), sec(12, 31, 20)), s('bob', 'dev', sec(13, 14, 50), sec(17, 2, 10))], profile);
+    expect([r.clockIn, r.breakStart, r.breakEnd, r.clockOut]).toEqual([539, 751, 795, 1022]);
+    expect(r.mergedBreaks).toBeUndefined();
+    expect(r.workedMinutes).toBe(1022 - 539 - 44);
+  });
+
+  it('ignores switching gaps under 2 minutes', () => {
+    const r = timesheetDay(
+      DAY,
+      [s('bob', 'dev', at(9), at(11)), s('app', 'doc', at(11, 1), at(12, 30)), s('bob', 'dev', at(13, 15), at(17))],
+      profile);
+    expect([r.breakStart, r.breakEnd]).toEqual([750, 795]);
+    expect(r.mergedBreaks).toBeUndefined();
   });
 });

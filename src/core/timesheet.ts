@@ -1,7 +1,9 @@
 import { eachDay, endOfMonth, MS_PER_MINUTE, startOfMonth, toISODate, type ISODate } from './dates';
 import type { Ledger } from './ledger';
 import type { Profile, Session } from './types';
-import { sessionWorkMs } from './worktime';
+import { CONTINUITY_MS } from './worktime';
+
+const CONTINUITY_MINUTES = CONTINUITY_MS / MS_PER_MINUTE;
 
 /**
  * One row of an employer timesheet: clock-in, one lunch break, clock-out.
@@ -49,7 +51,6 @@ export function timesheetDay(
   day: ISODate,
   sessions: Session[],
   profile: Profile,
-  now: number,
 ): Omit<TimesheetRow, 'absence'> {
   const counting = new Set(profile.areas.filter((a) => a.countsAsWork).map((a) => a.id));
   const list = sessions
@@ -58,39 +59,42 @@ export function timesheetDay(
   const empty = { date: day, clockIn: null, breakStart: null, breakEnd: null, clockOut: null, workedMinutes: 0, note: '' };
   if (list.length === 0) return empty;
 
-  const clockIn = minutesOfDay(list[0].start, day);
-  const clockOut = minutesOfDay(Math.max(...list.map((s) => s.end!)), day);
-  const worked = Math.round(list.reduce((sum, s) => sum + sessionWorkMs(s, now), 0) / MS_PER_MINUTE);
-  const breakTotal = Math.max(0, clockOut - clockIn - worked);
+  // Work on whole minutes: round every start/end first, so that clock times,
+  // breaks and worked time are consistent with each other.
+  const blocks = list.map((x) => ({ start: minutesOfDay(x.start, day), end: minutesOfDay(x.end!, day), inner: Math.round(x.breakMinutes) }));
+  const clockIn = blocks[0].start;
+  const clockOut = Math.max(...blocks.map((x) => x.end));
 
-  // Gaps between sessions (overlaps merged).
+  // Gaps between blocks (overlaps merged). Gaps under 2 minutes are switching
+  // slips, not breaks (same rule as continuous tracking).
   const gaps: { start: number; end: number }[] = [];
-  let lastEnd = list[0].end!;
-  for (const s of list.slice(1)) {
-    if (s.start > lastEnd) gaps.push({ start: minutesOfDay(lastEnd, day), end: minutesOfDay(s.start, day) });
-    lastEnd = Math.max(lastEnd, s.end!);
+  let lastEnd = blocks[0].end;
+  for (const x of blocks.slice(1)) {
+    if (x.start - lastEnd >= CONTINUITY_MINUTES) gaps.push({ start: lastEnd, end: x.start });
+    lastEnd = Math.max(lastEnd, x.end);
   }
+  const inner = blocks.reduce((sum, x) => sum + x.inner, 0); // breaks without times
+  const gapSum = gaps.reduce((sum, g) => sum + g.end - g.start, 0);
+  const breakTotal = gapSum + inner;
 
   let breakStart: number | null = null;
   let breakEnd: number | null = null;
   let mergedBreaks: string | undefined;
   if (breakTotal > 0) {
-    const realGaps = gaps.filter((g) => g.end > g.start);
-    const longest = realGaps.reduce<{ start: number; end: number } | null>((best, g) => (!best || g.end - g.start > best.end - best.start ? g : best), null);
+    const longest = gaps.reduce<{ start: number; end: number } | null>((best, g) => (!best || g.end - g.start > best.end - best.start ? g : best), null);
     // Place the (merged) break at the longest gap, otherwise in the middle of the day.
     breakStart = longest ? longest.start : clockIn + Math.round((clockOut - clockIn - breakTotal) / 2);
     breakStart = Math.min(Math.max(breakStart, clockIn), clockOut - breakTotal);
     breakEnd = breakStart + breakTotal;
-    // Note the real breaks whenever the single break in the sheet is not one of them.
-    const gapSum = realGaps.reduce((sum, g) => sum + g.end - g.start, 0);
-    const exact = realGaps.length === 1 && gapSum === breakTotal;
-    if (!exact) {
-      const listed = realGaps.map((g) => `${formatClock(g.start)}–${formatClock(g.end)}`);
-      const rest = breakTotal - gapSum;
-      if (rest > 0) listed.push(`${rest} min`);
+    // Note the real breaks only if there was more than one, or one without times.
+    const pieces = gaps.length + (inner > 0 ? 1 : 0);
+    if (pieces > 1 || gaps.length === 0) {
+      const listed = gaps.map((g) => `${formatClock(g.start)}–${formatClock(g.end)}`);
+      if (inner > 0) listed.push(`${inner} min`);
       mergedBreaks = listed.join(', ');
     }
   }
+  const workedMinutes = clockOut - clockIn - breakTotal;
 
   // Unique "Area - Category" in order of first occurrence.
   const seen = new Set<string>();
@@ -104,13 +108,13 @@ export function timesheetDay(
     }
   }
 
-  return { date: day, clockIn, breakStart, breakEnd, clockOut, workedMinutes: clockOut - clockIn - breakTotal, note: parts.join(' / '), mergedBreaks };
+  return { date: day, clockIn, breakStart, breakEnd, clockOut, workedMinutes, note: parts.join(' / '), mergedBreaks };
 }
 
-/** One row per calendar day of the month that contains `month`. */
-export function timesheetMonth(ledger: Ledger, sessions: Session[], month: ISODate, labels: TimesheetLabels, now: number): TimesheetRow[] {
+/** One row per calendar day of the month that contains `month` (running sessions are not exported). */
+export function timesheetMonth(ledger: Ledger, sessions: Session[], month: ISODate, labels: TimesheetLabels): TimesheetRow[] {
   return eachDay(startOfMonth(month), endOfMonth(month)).map((day) => {
-    const row: TimesheetRow = timesheetDay(day, sessions, ledger.profile, now);
+    const row: TimesheetRow = timesheetDay(day, sessions, ledger.profile);
     const x = ledger.day(day);
     const absences = [
       x.vacation > 0 ? labels.vacation : '',

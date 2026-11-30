@@ -17,7 +17,7 @@ function shiftMonth(month: string, delta: number): string {
 /** Copies the month in the shape of the employer timesheet (columns C–F and H). */
 export function TimesheetCard() {
   const { t, date, durShort, lang } = useI18n();
-  const { ledger, sessions, today, now } = useAppData();
+  const { ledger, sessions, today } = useAppData();
   const [month, setMonth] = useState(() => startOfMonth(today));
   const [breakNote, setBreakNoteState] = useState(() => {
     try {
@@ -38,14 +38,12 @@ export function TimesheetCard() {
 
   const rows = useMemo(
     () =>
-      timesheetMonth(
-        ledger,
-        sessions,
-        month,
-        { vacation: t('stats.vacation'), sick: t('stats.sick'), holiday: t('stats.holiday') },
-        now,
-      ),
-    [ledger, sessions, month, now, t],
+      timesheetMonth(ledger, sessions, month, {
+        vacation: t('stats.vacation'),
+        sick: t('stats.sick'),
+        holiday: t('stats.holiday'),
+      }),
+    [ledger, sessions, month, t],
   );
   const total = rows.reduce((sum, r) => sum + r.workedMinutes, 0);
   const label = new Intl.DateTimeFormat(lang === 'de' ? 'de-DE' : 'en-GB', {
