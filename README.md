@@ -27,6 +27,7 @@ where you will end up.
 - **Work locations** (e.g. office / remote) per session, with hours and days per location.
 - **Balance corrections:** dated adjustments, e.g. overtime carried over from before the period.
 - **Migrations:** reproducible renaming/re-assignment of categories without losing history (see [`migrations/`](migrations/README.md)).
+- **Timesheet export:** copy a month as clock-in / break / clock-out per day (one merged break) plus notes, ready to paste into a spreadsheet.
 - English and German UI.
 
 ## Profiles

@@ -7,6 +7,7 @@ import { useI18n } from '../i18n';
 import { useAppData } from './AppData';
 import { BalanceChart, type ChartPoint } from './BalanceChart';
 import { Card, Segmented, Stat, tone } from './common';
+import { TimesheetCard } from './TimesheetCard';
 import { WarningList } from './WarningList';
 
 type Scope = 'week' | 'month' | 'total';
@@ -286,6 +287,8 @@ export function StatsPage() {
           </ul>
         )}
       </Card>
+
+      <TimesheetCard />
 
       <Card title={t('stats.weeks')}>
         <div className="table-wrap">

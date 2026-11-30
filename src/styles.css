@@ -1066,3 +1066,13 @@ div.session-row {
   background: var(--holiday);
   border-left-color: var(--holiday-strong);
 }
+
+.table.timesheet tfoot td {
+  border-top: 2px solid var(--line);
+}
+
+.table.timesheet th,
+.table.timesheet td {
+  font-size: 0.8rem;
+  padding: 5px 4px;
+}
